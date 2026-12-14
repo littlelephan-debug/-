@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>소수의 곱셈 짝꿍 마블 - 5학년 2학기 협동 보드게임</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Pretendard & Jua (게임 느낌의 둥글고 경쾌한 폰트) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Tone.js (효과음 합성용) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        :root {
+            --font-display: 'Jua', sans-serif;
+            --font-sans: 'Noto Sans KR', sans-serif;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            background-color: #1e1b4b;
+            background-image: 
+                radial-gradient(at 0% 0%, hsla(253,16%,7%,1) 0, transparent 50%), 
+                radial-gradient(at 50% 0%, hsla(225,39%,30%,1) 0, transparent 50%), 
+                radial-gradient(at 100% 0%, hsla(339,49%,30%,1) 0, transparent 50%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        .font-game {
+            font-family: var(--font-display);
+            letter-spacing: 0.02em;
+        }
+
+        /* 3D 보드게임 타일 입체 효과 */
+        .board-tile {
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 4px 0 rgba(15, 23, 42, 0.15), 0 6px 12px rgba(0, 0, 0, 0.1);
+        }
+        .board-tile:hover {
+            transform: translateY(-2px);
+            z-index: 20;
+        }
+        .board-tile.active-tile {
+            transform: translateY(-4px) scale(1.03);
+            box-shadow: 0 8px 0 rgba(250, 204, 21, 0.8), 0 12px 20px rgba(0, 0, 0, 0.25);
+            border-color: #facc15 !important;
+            z-index: 25;
+        }
+
+        /* 3D 주사위 스타일 */
+        .dice-scene {
+            width: 72px;
+            height: 72px;
+            perspective: 400px;
+        }
+        .dice-cube {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.3, 1.2);
+        }
+        .dice-face {
+            position: absolute;
+            width: 72px;
+            height: 72px;
+            background: linear-gradient(145deg, #ffffff, #f1f5f9);
+            border: 2px solid #e2e8f0;
+            border-radius: 16px;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.08);
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            padding: 10px;
+            place-items: center;
+        }
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: #1e293b;
+            box-shadow: inset 0 2px 3px rgba(0,0,0,0.4);
+        }
+        .dot.red { background-color: #ef4444; width: 15px; height: 15px; }
+
+        .face-1 { transform: rotateY(0deg) translateZ(36px); }
+        .face-2 { transform: rotateY(90deg) translateZ(36px); }
+        .face-3 { transform: rotateY(180deg) translateZ(36px); }
+        .face-4 { transform: rotateY(-90deg) translateZ(36px); }
+        .face-5 { transform: rotateX(90deg) translateZ(36px); }
+        .face-6 { transform: rotateX(-90deg) translateZ(36px); }
+
+        @keyframes rolling {
+            0% { transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1); }
+            50% { transform: rotateX(360deg) rotateY(540deg) rotateZ(180deg) scale(1.25); }
+            100% { transform: rotateX(720deg) rotateY(1080deg) rotateZ(360deg) scale(1); }
+        }
+        .is-rolling {
+            animation: rolling 0.6s ease-in-out infinite;
+        }
+
+        /* 플레이어 말(Token) 바운스 애니메이션 */
+        @keyframes hop {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-14px) scale(1.15); }
+        }
+        .token-hop {
+            animation: hop 0.32s ease-out;
+        }
+
+        /* 3D 푸시 버튼 효과 */
+        .btn-3d {
+            transition: all 0.1s ease;
+        }
+        .btn-3d:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.2) !important;
+        }
+
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.35); }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col justify-between p-3 sm:p-5">
+
+    <!-- 상단 헤더 바 -->
+    <header class="max-w-7xl w-full mx-auto flex flex-wrap items-center justify-between gap-3 mb-4 bg-white/10 backdrop-blur-md border border-white/15 px-4 py-2.5 rounded-2xl shadow-lg">
+        <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-400 to-orange-500 flex items-center justify-center text-white shadow-md">
+                <i class="ph-fill ph-dice-five text-2xl"></i>
+            </div>
+            <div>
+                <h1 class="font-game text-xl sm:text-2xl text-white tracking-wide leading-none flex items-center gap-2">
+                    소수의 곱셈 짝꿍 마블
+                    <span class="text-[11px] font-sans font-bold uppercase tracking-wider bg-emerald-500/80 text-white px-2 py-0.5 rounded-full border border-emerald-300/40">초등 5-2 수학</span>
+                </h1>
+                <p class="text-xs text-indigo-200 mt-0.5 hidden sm:block">친구와 힘을 합쳐 소수의 곱셈을 정복하는 1:1 협동 보드게임</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- 사운드 토글 -->
+            <button id="soundToggleBtn" onclick="toggleSound()" class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition flex items-center gap-1.5 text-sm font-medium" title="효과음 켜기/끄기">
+                <i id="soundIcon" class="ph-fill ph-speaker-high text-lg text-amber-300"></i>
+                <span class="hidden md:inline">효과음</span>
+            </button>
+
+            <!-- 미션 편집 / 미리보기 모드 버튼 -->
+            <button onclick="openEditorModal()" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-sm shadow-[0_3px_0_#b45309] btn-3d flex items-center gap-1.5">
+                <i class="ph-bold ph-pencil-simple-line text-base"></i>
+                <span>미션 슬롯 편집</span>
+            </button>
+
+            <!-- 게임 초기화 -->
+            <button onclick="resetGame()" class="p-2.5 rounded-xl bg-white/10 hover:bg-rose-500/80 text-white transition" title="게임 리셋">
+                <i class="ph-bold ph-arrow-counter-clockwise text-lg"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- 메인 게임 컨테이너 (PC: 좌측 P1 - 중앙 보드 - 우측 P2 / 모바일: 상단 P1 & P2 - 하단 보드) -->
+    <main class="max-w-7xl w-full mx-auto flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center my-auto">
+        
+        <!-- 플레이어 1 카드 (코랄/레드 테마) -->
+        <section id="p1Card" class="lg:col-span-3 order-1 bg-white rounded-3xl p-4 sm:p-5 shadow-xl border-4 border-rose-500 transition-all duration-300 relative overflow-hidden">
+            <!-- 현재 턴 배지 -->
+            <div id="p1TurnBadge" class="absolute top-0 right-0 bg-rose-500 text-white text-xs font-black px-3 py-1 rounded-bl-2xl shadow-sm flex items-center gap-1">
+                <span class="w-2 h-2 rounded-full bg-white animate-ping"></span> YOUR TURN
+            </div>
+
+            <div class="flex items-center gap-3.5 mb-4">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-400 to-red-600 flex items-center justify-center text-white shadow-lg shadow-rose-500/30 shrink-0 relative">
+                    <i class="ph-fill ph-cat text-3xl"></i>
+                    <span class="absolute -bottom-1.5 -right-1.5 bg-slate-900 text-white text-[10px] font-black px-1.5 py-0.5 rounded-md border border-white">P1</span>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <input id="p1NameInput" type="text" value="플레이어 1" maxlength="10" onchange="updatePlayerName(0, this.value)"
+                            class="font-game text-xl text-slate-800 bg-transparent border-b border-dashed border-slate-300 focus:border-rose-500 focus:outline-none w-full truncate" title="클릭하여 이름 수정">
+                        <i class="ph ph-pencil-simple text-slate-400 text-xs shrink-0"></i>
+                    </div>
+                    <span class="inline-block text-xs font-bold text-rose-500 bg-rose-50 px-2 py-0.5 rounded-md mt-1">코랄 캣 팀</span>
+                </div>
+            </div>
+
+            <!-- 스탯 그리드 -->
+            <div class="grid grid-cols-3 gap-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-100 text-center">
+                <div>
+                    <p class="text-[11px] font-bold text-slate-400">현재 위치</p>
+                    <p id="p1PosText" class="font-game text-lg text-slate-700 mt-0.5">START</p>
+                </div>
+                <div class="border-x border-slate-200">
+                    <p class="text-[11px] font-bold text-slate-400">완주 바퀴</p>
+                    <p class="font-game text-lg text-indigo-600 mt-0.5"><span id="p1LapText">0</span>바퀴</p>
+                </div>
+                <div>
+                    <p class="text-[11px] font-bold text-slate-400">미션 점수</p>
+                    <p class="font-game text-lg text-amber-500 mt-0.5"><span id="p1ScoreText">0</span>P</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 중앙 게임 보드 (6x6 그리드 외곽 20칸 순환 구조) -->
+        <section class="lg:col-span-6 order-3 lg:order-2 flex justify-center items-center w-full">
+            <div class="w-full max-w-[640px] aspect-square bg-indigo-950/90 p-2 sm:p-3 rounded-[2rem] shadow-[0_20px_50px_rgba(0,0,0,0.5)] border-4 border-indigo-400/30 relative">
+                
+                <!-- 6x6 보드판 그리드 -->
+                <div id="boardGrid" class="w-full h-full grid grid-cols-6 grid-rows-6 gap-1.5 sm:gap-2 relative">
+                    
+                    <!-- 중앙 컨트롤 허브 (row 2~5, col 2~5 차지) -->
+                    <div class="col-start-2 col-end-6 row-start-2 row-end-6 bg-gradient-to-b from-slate-800/95 to-slate-900/95 rounded-2xl sm:rounded-3xl border border-white/10 p-3 sm:p-5 flex flex-col items-center justify-between shadow-inner relative overflow-hidden">
+                        
+                        <!-- 배경 장식 원 -->
+                        <div class="absolute -top-16 -right-16 w-40 h-40 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none"></div>
+                        <div class="absolute -bottom-16 -left-16 w-40 h-40 bg-rose-500/10 rounded-full blur-2xl pointer-events-none"></div>
+
+                        <!-- 상단: 현재 턴 표시 배너 -->
+                        <div class="w-full text-center z-10">
+                            <div id="turnBanner" class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-xs sm:text-sm font-bold shadow-sm transition-colors">
+                                <span id="turnIndicatorDot" class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                                <span id="turnBannerText">플레이어 1의 차례입니다!</span>
+                            </div>
+                        </div>
+
+                        <!-- 중단: 3D 주사위 & 굴리기 버튼 -->
+                        <div class="flex flex-col items-center gap-3 sm:gap-4 my-auto z-10">
+                            <div class="dice-scene cursor-pointer" onclick="handleRollDice()" title="클릭해서 주사위 굴리기">
+                                <div id="diceCube" class="dice-cube">
+                                    <!-- 1 -->
+                                    <div class="dice-face face-1">
+                                        <div></div><div></div><div></div>
+                                        <div></div><div class="dot red"></div><div></div>
+                                        <div></div><div></div><div></div>
+                                    </div>
+                                    <!-- 2 -->
+                                    <div class="dice-face face-2">
+                                        <div class="dot"></div><div></div><div></div>
+                                        <div></div><div></div><div></div>
+                                        <div></div><div></div><div class="dot"></div>
+                                    </div>
+                                    <!-- 3 -->
+                                    <div class="dice-face face-3">
+                                        <div class="dot"></div><div></div><div></div>
+                                        <div></div><div class="dot"></div><div></div>
+                                        <div></div><div></div><div class="dot"></div>
+                                    </div>
+                                    <!-- 4 -->
+                                    <div class="dice-face face-4">
+                                        <div class="dot"></div><div></div><div class="dot"></div>
+                                        <div></div><div></div><div></div>
+                                        <div class="dot"></div><div></div><div class="dot"></div>
+                                    </div>
+                                    <!-- 5 -->
+                                    <div class="dice-face face-5">
+                                        <div class="dot"></div><div></div><div class="dot"></div>
+                                        <div></div><div class="dot"></div><div></div>
+                                        <div class="dot"></div><div></div><div class="dot"></div>
+                                    </div>
+                                    <!-- 6 -->
+                                    <div class="dice-face face-6">
+                                        <div class="dot"></div><div></div><div class="dot"></div>
+                                        <div class="dot"></div><div></div><div class="dot"></div>
+                                        <div class="dot"></div><div></div><div class="dot"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button id="rollBtn" onclick="handleRollDice()" class="px-6 sm:px-8 py-2.5 sm:py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-game text-lg sm:text-xl shadow-[0_5px_0_#b45309] btn-3d disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2">
+                                <i class="ph-fill ph-dice-three text-xl"></i>
+                                <span>주사위 굴리기</span>
+                            </button>
+                        </div>
+
+                        <!-- 하단: 실시간 게임 로그 -->
+                        <div class="w-full bg-black/30 rounded-xl p-2 sm:p-2.5 border border-white/5 text-center z-10">
+                            <p id="gameLogText" class="text-[11px] sm:text-xs text-slate-300 truncate">
+                                🎲 주사위를 굴려 게임을 시작하세요! (총 20칸)
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- 20개의 보드 타일은 JS에서 동적으로 배치됩니다 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 플레이어 2 카드 (블루/민트 테마) -->
+        <section id="p2Card" class="lg:col-span-3 order-2 lg:order-3 bg-white/85 rounded-3xl p-4 sm:p-5 shadow-xl border-4 border-transparent transition-all duration-300 relative overflow-hidden opacity-85">
+            <!-- 현재 턴 배지 -->
+            <div id="p2TurnBadge" class="hidden absolute top-0 right-0 bg-sky-500 text-white text-xs font-black px-3 py-1 rounded-bl-2xl shadow-sm flex items-center gap-1">
+                <span class="w-2 h-2 rounded-full bg-white animate-ping"></span> YOUR TURN
+            </div>
+
+            <div class="flex items-center gap-3.5 mb-4">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center text-white shadow-lg shadow-sky-500/30 shrink-0 relative">
+                    <i class="ph-fill ph-dog text-3xl"></i>
+                    <span class="absolute -bottom-1.5 -right-1.5 bg-slate-900 text-white text-[10px] font-black px-1.5 py-0.5 rounded-md border border-white">P2</span>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <input id="p2NameInput" type="text" value="플레이어 2" maxlength="10" onchange="updatePlayerName(1, this.value)"
+                            class="font-game text-xl text-slate-800 bg-transparent border-b border-dashed border-slate-300 focus:border-sky-500 focus:outline-none w-full truncate" title="클릭하여 이름 수정">
+                        <i class="ph ph-pencil-simple text-slate-400 text-xs shrink-0"></i>
+                    </div>
+                    <span class="inline-block text-xs font-bold text-sky-600 bg-sky-50 px-2 py-0.5 rounded-md mt-1">민트 퍼피 팀</span>
+                </div>
+            </div>
+
+            <!-- 스탯 그리드 -->
+            <div class="grid grid-cols-3 gap-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-100 text-center">
+                <div>
+                    <p class="text-[11px] font-bold text-slate-400">현재 위치</p>
+                    <p id="p2PosText" class="font-game text-lg text-slate-700 mt-0.5">START</p>
+                </div>
+                <div class="border-x border-slate-200">
+                    <p class="text-[11px] font-bold text-slate-400">완주 바퀴</p>
+                    <p class="font-game text-lg text-indigo-600 mt-0.5"><span id="p2LapText">0</span>바퀴</p>
+                </div>
+                <div>
+                    <p class="text-[11px] font-bold text-slate-400">미션 점수</p>
+                    <p class="font-game text-lg text-amber-500 mt-0.5"><span id="p2ScoreText">0</span>P</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 하단 범례(카테고리 안내) -->
+    <footer class="max-w-7xl w-full mx-auto mt-4 flex flex-wrap items-center justify-center gap-3 sm:gap-6 text-xs text-indigo-200/80">
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-400 inline-block"></span> 출발 / 협동 보너스</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-indigo-400 inline-block"></span> 기본 연산 & 설명</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span> 어림 & 황금찬스</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-400 inline-block"></span> 함정 & 오답 고치기</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-purple-400 inline-block"></span> 짝꿍 미니게임</div>
+    </footer>
+
+    <!-- =====================================================================
+         1. 미션 카드 팝업 모달 (칸에 도착했을 때 열림)
+    ====================================================================== -->
+    <div id="missionModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm transition-opacity">
+        <div id="missionModalCard" class="bg-white w-full max-w-md rounded-[2rem] shadow-2xl overflow-hidden transform scale-95 transition-transform duration-300 border-4 border-white max-h-[90vh] flex flex-col">
+            <!-- 카드 상단 컬러 헤더 -->
+            <div id="modalHeaderBg" class="bg-gradient-to-r from-indigo-500 to-purple-600 p-5 text-white text-center relative shrink-0">
+                <span id="modalTileNumber" class="absolute top-4 left-4 bg-black/25 text-white text-xs font-black px-2.5 py-1 rounded-full">TILE #01</span>
+                <span id="modalCategoryBadge" class="inline-block bg-white/20 backdrop-blur-md text-white text-xs font-bold px-3 py-1 rounded-full mb-2 border border-white/30">
+                    기본 연산 & 설명
+                </span>
+                <div class="w-14 h-14 mx-auto bg-white text-indigo-600 rounded-2xl flex items-center justify-center shadow-lg mb-2 text-3xl">
+                    <i id="modalIcon" class="ph-fill ph-star"></i>
+                </div>
+                <h2 id="modalTitle" class="font-game text-2xl sm:text-3xl tracking-wide">미션 #1</h2>
+            </div>
+
+            <!-- 카드 본문 (수학 문제 + 협동 미션 + 정답 토글) -->
+            <div class="p-5 sm:p-6 text-center overflow-y-auto">
+                <div class="bg-slate-50 border-2 border-dashed border-indigo-200 rounded-2xl p-4 mb-3 text-left">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-[11px] font-bold text-indigo-500 uppercase tracking-wider flex items-center gap-1">
+                            <i class="ph-fill ph-calculator"></i> MATH & CO-OP MISSION
+                        </span>
+                    </div>
+                    <p id="modalDesc" class="text-slate-800 font-medium text-sm sm:text-base leading-relaxed break-keep whitespace-pre-line">
+                        수학 문제와 협동 미션 내용이 여기에 표시됩니다.
+                    </p>
+                </div>
+
+                <!-- 정답 및 풀이 확인 토글 버튼 & 영역 -->
+                <div class="mb-4">
+                    <button id="toggleAnswerBtn" onclick="toggleAnswerBox()" type="button" class="w-full py-2 px-4 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs sm:text-sm border border-indigo-200 transition flex items-center justify-center gap-1.5">
+                        <i id="answerEyeIcon" class="ph-bold ph-eye"></i>
+                        <span id="answerBtnLabel">정답 및 풀이 확인하기</span>
+                    </button>
+                    <div id="modalAnswerBox" class="hidden mt-2 bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 text-left text-xs sm:text-sm text-emerald-900">
+                        <p class="font-bold text-emerald-700 mb-1 flex items-center gap-1">
+                            <i class="ph-fill ph-check-circle"></i> 정답 및 풀이 안내
+                        </p>
+                        <p id="modalAnswerText" class="leading-relaxed break-keep whitespace-pre-line"></p>
+                    </div>
+                </div>
+
+                <!-- 보상/페널티 안내 뱃지 -->
+                <div class="flex items-center justify-center gap-2 text-xs font-bold text-slate-500 mb-5">
+                    <span class="bg-amber-50 text-amber-600 border border-amber-200 px-3 py-1 rounded-lg">
+                        협동 성공 시 <strong id="modalRewardText">+100P</strong>
+                    </span>
+                    <span class="bg-slate-100 text-slate-500 px-3 py-1 rounded-lg">
+                        다음 기회에 0P
+                    </span>
+                </div>
+
+                <!-- 액션 버튼 (성공 / 실패) -->
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="completeMission(false)" class="py-3 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-game text-base sm:text-lg shadow-[0_4px_0_#94a3b8] btn-3d">
+                        다시 도전해요 😅
+                    </button>
+                    <button onclick="completeMission(true)" class="py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 text-white font-game text-base sm:text-lg shadow-[0_4px_0_#0f766e] btn-3d">
+                        짝꿍과 성공! 🎉
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         2. 미션 슬롯 편집 / 미리보기 모달 (사용자가 나중에 미션을 넣을 구조 확인용)
+    ====================================================================== -->
+    <div id="editorModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-3xl max-h-[85vh] rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+            <!-- 헤더 -->
+            <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i class="ph-fill ph-sliders-horizontal text-amber-400 text-2xl"></i>
+                    <div>
+                        <h3 class="font-game text-xl">보드판 20칸 미션 슬롯 편집기</h3>
+                        <p class="text-xs text-slate-400">각 칸의 카테고리, 제목, 미션 내용을 수정하면 보드판에 즉시 반영됩니다.</p>
+                    </div>
+                </div>
+                <button onclick="closeEditorModal()" class="p-2 rounded-xl hover:bg-white/10 text-slate-300 hover:text-white">
+                    <i class="ph-bold ph-x text-xl"></i>
+                </button>
+            </div>
+
+            <!-- 리스트 영역 -->
+            <div id="editorList" class="p-4 sm:p-6 overflow-y-auto space-y-3 bg-slate-50 flex-1">
+                <!-- JS로 20개 칸 편집 폼 렌더링 -->
+            </div>
+
+            <!-- 푸터 -->
+            <div class="px-6 py-4 bg-white border-t border-slate-200 flex items-center justify-between">
+                <span class="text-xs text-slate-500">💡 팁: 수정 후 '저장 및 적용'을 누르면 바로 테스트할 수 있습니다.</span>
+                <div class="flex gap-2">
+                    <button onclick="closeEditorModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">취소</button>
+                    <button onclick="saveEditorChanges()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-md">저장 및 적용</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =====================================================================
+           1. 게임 데이터 및 카테고리 테마 정의
+        ===================================================================== */
+        const CATEGORIES = {
+            start:   { label: '출발·완주', color: 'bg-emerald-500', text: 'text-emerald-700', bgLight: 'bg-emerald-50', border: 'border-emerald-300', headerGrad: 'from-emerald-500 to-teal-600', icon: 'ph-flag-checkered' },
+            normal:  { label: '개념·연산', color: 'bg-indigo-500',  text: 'text-indigo-700',  bgLight: 'bg-white',      border: 'border-indigo-200',  headerGrad: 'from-indigo-500 to-blue-600',   icon: 'ph-calculator' },
+            chance:  { label: '황금찬스',  color: 'bg-amber-400',   text: 'text-amber-700',   bgLight: 'bg-amber-50',   border: 'border-amber-300',   headerGrad: 'from-amber-400 to-orange-500',  icon: 'ph-sparkle' },
+            penalty: { label: '오답함정',  color: 'bg-rose-500',    text: 'text-rose-700',    bgLight: 'bg-rose-50',    border: 'border-rose-300',    headerGrad: 'from-rose-500 to-red-600',      icon: 'ph-wrench' },
+            minigame:{ label: '짝꿍대결',  color: 'bg-purple-500',  text: 'text-purple-700',  bgLight: 'bg-purple-50',  border: 'border-purple-300',  headerGrad: 'from-purple-500 to-fuchsia-600',icon: 'ph-users-three' },
+            bonus:   { label: '협동휴식',  color: 'bg-teal-500',    text: 'text-teal-700',    bgLight: 'bg-teal-50',    border: 'border-teal-300',    headerGrad: 'from-teal-400 to-emerald-600',  icon: 'ph-hands-clapping' }
+        };
+
+        // 6x6 그리드 외곽 20칸의 시계방향 좌표 매핑 (row: 1~6, col: 1~6)
+        const BOARD_COORDS = [
+            // 하단 우측 코너(START) -> 하단 좌측 코너
+            { r: 6, c: 6, corner: true }, { r: 6, c: 5 }, { r: 6, c: 4 }, { r: 6, c: 3 }, { r: 6, c: 2 },
+            // 좌측 하단 코너 -> 좌측 상단 코너
+            { r: 6, c: 1, corner: true }, { r: 5, c: 1 }, { r: 4, c: 1 }, { r: 3, c: 1 }, { r: 2, c: 1 },
+            // 상단 좌측 코너 -> 상단 우측 코너
+            { r: 1, c: 1, corner: true }, { r: 1, c: 2 }, { r: 1, c: 3 }, { r: 1, c: 4 }, { r: 1, c: 5 },
+            // 우측 상단 코너 -> 우측 하단 직전
+            { r: 1, c: 6, corner: true }, { r: 2, c: 6 }, { r: 3, c: 6 }, { r: 4, c: 6 }, { r: 5, c: 6 }
+        ];
+
+        // 초등 5학년 2학기 '소수의 곱셈' 단원 + 20칸 중복 없는 짝꿍 협동 미션 데이터
+        let tilesData = [
+            {
+                id: 0, type: 'start', title: '출발·파이팅!',
+                desc: '🤝 [협동 미션] 친구와 두 손을 마주 잡고 파이팅을 외치세요!\n출발점을 지날 때마다 완주 보너스 +200P를 받습니다. 정확히 도착했다면 두 사람이 번갈아 0.5 × 4의 답을 말하고 하이파이브!',
+                answer: '정답: 2 (0.5를 4번 더하면 2.0이므로 2입니다.)',
+                reward: 200
+            },
+            {
+                id: 1, type: 'normal', title: '주스 나누기',
+                desc: '📐 [문제] 한 컵에 0.4L씩 들어 있는 오렌지 주스 3컵의 양은 모두 몇 L일까요?\n🤝 [협동 미션] 한 명은 덧셈식으로, 다른 한 명은 곱셈식으로 바꾸어 서로 설명해 주세요.',
+                answer: '정답: 1.2L\n풀이: 0.4 + 0.4 + 0.4 = 1.2 / 0.4 × 3 = 1.2',
+                reward: 100
+            },
+            {
+                id: 2, type: 'normal', title: '색종이 리본',
+                desc: '📐 [문제] 1보다 큰 소수의 곱셈입니다. 1.25 × 6을 계산해 보세요.\n🤝 [협동 미션] 한 명은 자연수(125 × 6)를 계산하고, 다른 한 명은 소수점을 알맞은 자리에 찍어 완성하세요!',
+                answer: '정답: 7.5\n풀이: 125 × 6 = 750이고, 소수점 아래 두 자리이므로 7.50 → 7.5입니다.',
+                reward: 100
+            },
+            {
+                id: 3, type: 'chance', title: '어림 황금찬스',
+                desc: '📐 [문제] 4.9 × 5의 계산 결과는 약 얼마일까요? (자연수로 어림하기)\n🤝 [협동 미션] 두 사람이 동시에 손가락으로 어림한 숫자를 펼쳐 보이세요! 둘 다 맞히면 보너스 성공!',
+                answer: '정답: 약 25\n풀이: 4.9는 5에 매우 가까우므로 5 × 5 = 25로 어림할 수 있습니다.',
+                reward: 150
+            },
+            {
+                id: 4, type: 'penalty', title: '소수점 구조대',
+                desc: '🚨 [오답 고치기] "2.4 × 3 = 72"라고 잘못 계산한 친구가 있어요!\n🤝 [협동 미션] 왜 틀렸는지 짝꿍에게 친절한 선생님처럼 설명해 주고 바른 답을 함께 외치세요.',
+                answer: '정답: 7.2\n풀이: 2.4는 24의 1/10배이므로 곱의 결과도 72의 1/10배인 7.2가 되어야 합니다.',
+                reward: 100
+            },
+            {
+                id: 5, type: 'bonus', title: '칭찬 쉼터',
+                desc: '📐 [문제] 3 × 0.7은 3을 몇 배 한 것과 같을까요? 계산 결과도 구해 보세요.\n🤝 [협동 미션] 문제를 맞힌 뒤, 오늘 짝꿍이 멋져 보이는 점 1가지를 진심으로 칭찬해 주세요!',
+                answer: '정답: 0.7배, 계산 결과는 2.1\n풀이: 3 × 7 = 21의 1/10배이므로 2.1입니다.',
+                reward: 150
+            },
+            {
+                id: 6, type: 'normal', title: '분수로 변신!',
+                desc: '📐 [문제] 5 × 0.24를 분수의 곱셈으로 고쳐서 계산해 보세요.\n🤝 [협동 미션] 짝꿍과 공책(또는 허공)에 분모와 분자를 번갈아 한 글자씩 쓰며 식을 완성하세요!',
+                answer: '정답: 1.2\n풀이: 5 × (24/100) = 120/100 = 1.2',
+                reward: 100
+            },
+            {
+                id: 7, type: 'minigame', title: '릴레이 암산',
+                desc: '⚡ [짝꿍 릴레이] ① 0.2 × 0.3  ② 0.4 × 0.6  ③ 0.7 × 0.8\n🤝 [협동 미션] 첫 번째와 세 번째는 현재 플레이어가, 두 번째는 짝꿍이 5초 안에 번갈아 외쳐 성공시키세요!',
+                answer: '정답: ① 0.06  ② 0.24  ③ 0.56\n팁: (소수 한 자리 수) × (소수 한 자리 수)는 소수 두 자리 수가 됩니다.',
+                reward: 200
+            },
+            {
+                id: 8, type: 'normal', title: '꽃밭 넓이 구하기',
+                desc: '📐 [문제] 가로가 1.4m, 세로가 0.8m인 직사각형 모양 꽃밭의 넓이는 몇 ㎡일까요?\n🤝 [협동 미션] 두 사람이 팔로 직사각형을 함께 만든 뒤, 가로×세로 식과 정답을 합창하세요!',
+                answer: '정답: 1.12㎡\n풀이: 14 × 8 = 112이고 소수점 아래 자릿수가 총 2자리이므로 1.12㎡입니다.',
+                reward: 100
+            },
+            {
+                id: 9, type: 'chance', title: '0의 마법 찬스',
+                desc: '📐 [문제] 0.15 × 0.4를 계산할 때 소수점 아래 0을 지우면 답이 무엇이 될까요?\n🤝 [협동 미션] 짝꿍이 힌트 1개를 줄 수 있습니다. 정답을 맞히고 손뼉을 2번 마주치세요!',
+                answer: '정답: 0.06\n풀이: 15 × 4 = 60 → 소수점 아래 세 자리이므로 0.060 → 끝자리 0을 생략해 0.06',
+                reward: 150
+            },
+            {
+                id: 10, type: 'minigame', title: '짝꿍 스페셜 매치',
+                desc: '🏆 [코너 빅매치] 2.5 × 1.4의 값을 구해 보세요!\n🤝 [협동 미션] 한 명은 분수의 곱셈으로, 한 명은 세로셈으로 각자 계산한 뒤 서로의 풀이 과정을 비교해 같은 답이 나오면 대성공!',
+                answer: '정답: 3.5\n풀이: 25 × 14 = 350 → 소수점 아래 두 자리이므로 3.50 → 3.5',
+                reward: 250
+            },
+            {
+                id: 11, type: 'normal', title: '소수점 이동 규칙',
+                desc: '📐 [문제] 3.14에 10을 곱한 수와 100을 곱한 수를 각각 구해 보세요.\n🤝 [협동 미션] 소수점이 오른쪽으로 몇 칸 이동하는지 손가락으로 허공에 점프하며 설명해 주세요!',
+                answer: '정답: 31.4 / 314\n풀이: 10을 곱하면 오른쪽으로 1칸, 100을 곱하면 오른쪽으로 2칸 이동합니다.',
+                reward: 100
+            },
+            {
+                id: 12, type: 'penalty', title: '작아지는 소수 함정',
+                desc: '🚨 [함정 탈출] 45 × 0.1과 45 × 0.01의 계산 결과를 구하세요!\n🤝 [협동 미션] 짝꿍과 함께 소수점이 왼쪽으로 이동하는 방향(←)으로 고개를 기울이며 정답을 말하세요!',
+                answer: '정답: 4.5 / 0.45\n풀이: 0.1을 곱하면 왼쪽으로 1칸, 0.01을 곱하면 왼쪽으로 2칸 이동합니다.',
+                reward: 100
+            },
+            {
+                id: 13, type: 'normal', title: '연결 고리 추론',
+                desc: '📐 [문제] 26 × 13 = 338임을 이용하여 2.6 × 1.3의 값을 구해 보세요.\n🤝 [협동 미션] 직접 세로셈을 다시 하지 않고, 자릿수 규칙만으로 짝꿍에게 10초 안에 이유를 설명하세요!',
+                answer: '정답: 3.38\n풀이: 곱하는 두 수가 각각 1/10배씩 되었으므로 곱은 1/100배인 3.38입니다.',
+                reward: 100
+            },
+            {
+                id: 14, type: 'chance', title: '크기 비교 황금열쇠',
+                desc: '📐 [문제] 계산하지 않고 크기 비교하기! 4.2 × 0.9 와 4.2 중 어느 쪽이 더 클까요?\n🤝 [협동 미션] 1보다 작은 수를 곱하면 원래 수보다 작아진다는 규칙을 짝꿍과 함께 정리해 보세요!',
+                answer: '정답: 4.2가 더 큽니다 (4.2 × 0.9 < 4.2)\n풀이: 4.2에 1보다 작은 수(0.9)를 곱했기 때문입니다.',
+                reward: 150
+            },
+            {
+                id: 15, type: 'penalty', title: '위기의 문장제 코너',
+                desc: '📐 [문장제] 1분에 0.85km를 달리는 기차가 1.2분 동안 달린 거리는 몇 km일까요?\n🤝 [협동 미션] 짝꿍이 식을 세우고, 현재 플레이어가 계산을 맡아 힘을 합쳐 위기를 탈출하세요!',
+                answer: '정답: 1.02km\n풀이: 식: 0.85 × 1.2 / 85 × 12 = 1020 → 소수점 아래 세 자리이므로 1.020 → 1.02km',
+                reward: 200
+            },
+            {
+                id: 16, type: 'normal', title: '거울 대칭 곱셈',
+                desc: '📐 [문제] 1.6 × 0.5 와 0.5 × 1.6의 계산 결과는 같을까요?\n🤝 [협동 미션] 두 사람이 각각 왼쪽 식과 오른쪽 식을 맡아 계산한 뒤, 곱셈의 교환법칙이 성립하는지 확인하세요!',
+                answer: '정답: 같습니다 (둘 다 0.8)\n풀이: 곱하는 두 수의 순서를 바꾸어도 곱의 결과는 항상 같습니다.',
+                reward: 100
+            },
+            {
+                id: 17, type: 'minigame', title: '비밀 숫자 추리',
+                desc: '🕵️ [짝꿍 추리] □ × 0.4 = 0.28 일 때, □ 안에 들어갈 알맞은 소수는 무엇일까요?\n🤝 [협동 미션] 짝꿍과 머리를 맞대고 4 × □ = 28에서 힌트를 얻어 비밀번호를 해독하세요!',
+                answer: '정답: 0.7\n풀이: 7 × 4 = 28이고, 답이 소수 두 자리 수(0.28)이므로 □는 0.7입니다.',
+                reward: 200
+            },
+            {
+                id: 18, type: 'normal', title: '도형 둘레 구하기',
+                desc: '📐 [문제] 한 변의 길이가 2.35cm인 정사각형의 둘레는 모두 몇 cm일까요?\n🤝 [협동 미션] 짝꿍과 함께 정사각형의 변이 몇 개인지 확인하고, 곱셈식을 세워 함께 풀어 보세요!',
+                answer: '정답: 9.4cm\n풀이: 정사각형은 네 변의 길이가 같으므로 2.35 × 4 = 9.40 → 9.4cm',
+                reward: 100
+            },
+            {
+                id: 19, type: 'chance', title: '파이널 협동 찬스',
+                desc: '🏁 [결승선 직전 문제] 1.25 × 0.8의 값을 암산으로 구해 보세요!\n🤝 [협동 미션] 두 사람이 함께 "소수의 곱셈 마스터!"를 외치고 정답을 맞히면 마지막 역전 찬스 성공!',
+                answer: '정답: 1\n풀이: 125 × 8 = 1000이고, 소수점 아래 세 자리이므로 1.000 → 1입니다.',
+                reward: 150
+            }
+        ];
+
+        // 게임 상태
+        let gameState = {
+            currentTurn: 0, // 0: P1, 1: P2
+            isMoving: false,
+            soundEnabled: true,
+            players: [
+                { id: 0, name: '플레이어 1', pos: 0, laps: 0, score: 0, color: 'rose' },
+                { id: 1, name: '플레이어 2', pos: 0, laps: 0, score: 0, color: 'sky' }
+            ]
+        };
+
+        /* =====================================================================
+           2. 효과음 (Tone.js 신디사이저 - 외부 파일 없이 깔끔한 게임 사운드)
+        ===================================================================== */
+        let synth = null;
+        function playTone(type) {
+            if (!gameState.soundEnabled) return;
+            try {
+                if (!synth) {
+                    synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                    synth.volume.value = -8;
+                }
+                if (Tone.context.state !== 'running') Tone.start();
+
+                const now = Tone.now();
+                if (type === 'roll') {
+                    synth.triggerAttackRelease('C5', '32n', now);
+                    synth.triggerAttackRelease('E5', '32n', now + 0.06);
+                    synth.triggerAttackRelease('G5', '32n', now + 0.12);
+                } else if (type === 'step') {
+                    synth.triggerAttackRelease('A4', '32n', now);
+                } else if (type === 'popup') {
+                    synth.triggerAttackRelease(['C5', 'E5', 'G5'], '16n', now);
+                } else if (type === 'success') {
+                    synth.triggerAttackRelease('C5', '16n', now);
+                    synth.triggerAttackRelease('E5', '16n', now + 0.1);
+                    synth.triggerAttackRelease('G5', '16n', now + 0.2);
+                    synth.triggerAttackRelease('C6', '8n', now + 0.3);
+                } else if (type === 'fail') {
+                    synth.triggerAttackRelease('E4', '16n', now);
+                    synth.triggerAttackRelease('Eb4', '8n', now + 0.15);
+                }
+            } catch (e) { /* 오디오 컨텍스트 제한 무시 */ }
+        }
+
+        function toggleSound() {
+            gameState.soundEnabled = !gameState.soundEnabled;
+            const icon = document.getElementById('soundIcon');
+            icon.className = gameState.soundEnabled 
+                ? 'ph-fill ph-speaker-high text-lg text-amber-300' 
+                : 'ph-fill ph-speaker-slash text-lg text-slate-400';
+        }
+
+        /* =====================================================================
+           3. 보드판 렌더링 및 플레이어 말(Token) 배치
+        ===================================================================== */
+        function renderBoard() {
+            const grid = document.getElementById('boardGrid');
+            // 기존 타일 제거 (중앙 허브는 유지)
+            document.querySelectorAll('.board-tile').forEach(el => el.remove());
+
+            tilesData.forEach((tile, index) => {
+                const coord = BOARD_COORDS[index];
+                const cat = CATEGORIES[tile.type] || CATEGORIES.normal;
+
+                const tileEl = document.createElement('div');
+                tileEl.id = `tile-${index}`;
+                tileEl.style.gridRow = coord.r;
+                tileEl.style.gridColumn = coord.c;
+                
+                // 코너 칸과 일반 칸의 시각적 차별화
+                const cornerRing = coord.corner ? 'ring-2 ring-amber-300/70' : '';
+                tileEl.className = `board-tile ${cat.bgLight} border-2 ${cat.border} ${cornerRing} rounded-xl sm:rounded-2xl p-1 sm:p-1.5 flex flex-col justify-between relative cursor-pointer select-none overflow-hidden`;
+                tileEl.onclick = () => previewTileModal(index);
+
+                tileEl.innerHTML = `
+                    <!-- 상단 카테고리 컬러 바 & 번호 -->
+                    <div class="flex items-center justify-between gap-1 w-full">
+                        <span class="${cat.color} text-white text-[8px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full truncate">
+                            ${cat.label}
+                        </span>
+                        <span class="text-[9px] sm:text-[10px] font-black text-slate-400">${index === 0 ? 'GO' : index}</span>
+                    </div>
+
+                    <!-- 중앙 아이콘 및 미션 제목 -->
+                    <div class="flex flex-col items-center justify-center text-center my-auto px-0.5">
+                        <i class="ph-fill ${cat.icon} ${cat.text} text-sm sm:text-lg mb-0.5"></i>
+                        <p class="font-game text-[10px] sm:text-xs text-slate-800 leading-tight line-clamp-1 w-full">
+                            ${tile.title}
+                        </p>
+                    </div>
+
+                    <!-- 하단 플레이어 말(Token) 안착 영역 -->
+                    <div id="token-slot-${index}" class="h-4 sm:h-5 flex items-center justify-center gap-1 w-full"></div>
+                `;
+
+                grid.appendChild(tileEl);
+            });
+
+            renderTokens();
+        }
+
+        function renderTokens(hoppingPlayerIdx = -1) {
+            // 모든 슬롯 비우기
+            for (let i = 0; i < 20; i++) {
+                const slot = document.getElementById(`token-slot-${i}`);
+                if (slot) slot.innerHTML = '';
+            }
+
+            // 활성 타일 하이라이트 초기화
+            document.querySelectorAll('.board-tile').forEach(el => el.classList.remove('active-tile'));
+
+            gameState.players.forEach((p, idx) => {
+                const slot = document.getElementById(`token-slot-${p.pos}`);
+                const tileEl = document.getElementById(`tile-${p.pos}`);
+                if (tileEl && idx === gameState.currentTurn) {
+                    tileEl.classList.add('active-tile');
+                }
+
+                if (slot) {
+                    const isP1 = idx === 0;
+                    const hopClass = (idx === hoppingPlayerIdx) ? 'token-hop' : '';
+                    const token = document.createElement('div');
+                    token.className = `${hopClass} w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center text-white shadow-md border-2 border-white transform transition-transform ${
+                        isP1 ? 'bg-gradient-to-br from-rose-400 to-red-600' : 'bg-gradient-to-br from-sky-400 to-blue-600'
+                    }`;
+                    token.title = p.name;
+                    token.innerHTML = `<i class="ph-fill ${isP1 ? 'ph-cat' : 'ph-dog'} text-[10px] sm:text-xs"></i>`;
+                    slot.appendChild(token);
+                }
+            });
+        }
+
+        /* =====================================================================
+           4. 주사위 굴리기 및 한 칸씩 이동 애니메이션
+        ===================================================================== */
+        const DICE_ROTATIONS = {
+            1: 'rotateX(0deg) rotateY(0deg)',
+            2: 'rotateX(0deg) rotateY(-90deg)',
+            3: 'rotateX(0deg) rotateY(-180deg)',
+            4: 'rotateX(0deg) rotateY(90deg)',
+            5: 'rotateX(-90deg) rotateY(0deg)',
+            6: 'rotateX(90deg) rotateY(0deg)'
+        };
+
+        async function handleRollDice() {
+            if (gameState.isMoving) return;
+            gameState.isMoving = true;
+
+            const rollBtn = document.getElementById('rollBtn');
+            const diceCube = document.getElementById('diceCube');
+            rollBtn.disabled = true;
+
+            playTone('roll');
+            diceCube.classList.add('is-rolling');
+
+            const currentPlayer = gameState.players[gameState.currentTurn];
+            setLog(`🎲 ${currentPlayer.name}님이 주사위를 굴립니다...`);
+
+            // 0.7초 회전 후 결과 결정
+            await sleep(700);
+            const diceValue = Math.floor(Math.random() * 6) + 1;
+            diceCube.classList.remove('is-rolling');
+            diceCube.style.transform = DICE_ROTATIONS[diceValue];
+
+            setLog(`✨ 주사위 결과: [ ${diceValue} ]! ${diceValue}칸 이동합니다.`);
+            await sleep(350);
+
+            // 한 칸씩 통통 튀며 이동
+            for (let step = 1; step <= diceValue; step++) {
+                currentPlayer.pos = (currentPlayer.pos + 1) % 20;
+                playTone('step');
+
+                // 출발점(0번) 통과 시 바퀴 수 및 완주 보너스 지급
+                if (currentPlayer.pos === 0) {
+                    currentPlayer.laps += 1;
+                    currentPlayer.score += tilesData[0].reward;
+                    setLog(`🚩 ${currentPlayer.name}님 ${currentPlayer.laps}바퀴 완주! (+${tilesData[0].reward}P)`);
+                }
+
+                renderTokens(gameState.currentTurn);
+                updatePlayerPanels();
+                await sleep(300);
+            }
+
+            // 도착한 칸의 미션 카드 열기
+            await sleep(200);
+            openMissionModal(currentPlayer.pos, false);
+        }
+
+        /* =====================================================================
+           5. 미션 카드 팝업 및 턴 전환
+        ===================================================================== */
+        let isPreviewOnly = false;
+
+        function previewTileModal(tileIndex) {
+            if (gameState.isMoving) return;
+            openMissionModal(tileIndex, true);
+        }
+
+        function openMissionModal(tileIndex, previewMode = false) {
+            isPreviewOnly = previewMode;
+            const tile = tilesData[tileIndex];
+            const cat = CATEGORIES[tile.type] || CATEGORIES.normal;
+
+            const modal = document.getElementById('missionModal');
+            const card = document.getElementById('missionModalCard');
+            const headerBg = document.getElementById('modalHeaderBg');
+
+            headerBg.className = `bg-gradient-to-r ${cat.headerGrad} p-6 text-white text-center relative`;
+            document.getElementById('modalTileNumber').textContent = tileIndex === 0 ? 'START' : `TILE #${String(tileIndex).padStart(2, '0')}`;
+            document.getElementById('modalCategoryBadge').textContent = previewMode ? `${cat.label} (미리보기)` : cat.label;
+            document.getElementById('modalIcon').className = `ph-fill ${cat.icon}`;
+            document.getElementById('modalTitle').textContent = tile.title;
+            document.getElementById('modalDesc').textContent = tile.desc;
+            document.getElementById('modalRewardText').textContent = `+${tile.reward}P`;
+
+            // 정답 및 풀이 박스 초기화 (숨김 상태로 시작)
+            const answerBox = document.getElementById('modalAnswerBox');
+            const answerText = document.getElementById('modalAnswerText');
+            const eyeIcon = document.getElementById('answerEyeIcon');
+            const btnLabel = document.getElementById('answerBtnLabel');
+            answerBox.classList.add('hidden');
+            answerText.textContent = tile.answer || '짝꿍과 함께 풀이 과정을 확인해 보세요!';
+            eyeIcon.className = 'ph-bold ph-eye';
+            btnLabel.textContent = '정답 및 풀이 확인하기';
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => card.classList.remove('scale-95'), 10);
+
+            if (!previewMode) playTone('popup');
+        }
+
+        function toggleAnswerBox() {
+            const answerBox = document.getElementById('modalAnswerBox');
+            const eyeIcon = document.getElementById('answerEyeIcon');
+            const btnLabel = document.getElementById('answerBtnLabel');
+            const isHidden = answerBox.classList.contains('hidden');
+
+            if (isHidden) {
+                answerBox.classList.remove('hidden');
+                eyeIcon.className = 'ph-bold ph-eye-slash';
+                btnLabel.textContent = '정답 및 풀이 숨기기';
+            } else {
+                answerBox.classList.add('hidden');
+                eyeIcon.className = 'ph-bold ph-eye';
+                btnLabel.textContent = '정답 및 풀이 확인하기';
+            }
+        }
+
+        function completeMission(isSuccess) {
+            const modal = document.getElementById('missionModal');
+            const card = document.getElementById('missionModalCard');
+
+            card.classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }, 150);
+
+            // 단순 칸 클릭 미리보기였다면 점수/턴 변경 없이 닫기
+            if (isPreviewOnly) return;
+
+            const currentPlayer = gameState.players[gameState.currentTurn];
+            const landedTile = tilesData[currentPlayer.pos];
+
+            if (isSuccess) {
+                playTone('success');
+                // 출발점(0)은 지나갈 때 이미 점수를 주므로 중복 지급 방지 (단, 정확히 도착 시 추가 보너스 개념으로 100P 지급)
+                const earned = landedTile.id === 0 ? 100 : landedTile.reward;
+                currentPlayer.score += earned;
+                setLog(`🎉 ${currentPlayer.name}님 [${landedTile.title}] 성공! (+${earned}P)`);
+            } else {
+                playTone('fail');
+                setLog(`💦 ${currentPlayer.name}님 [${landedTile.title}] 실패! 다음 기회를 노리세요.`);
+            }
+
+            // 다음 플레이어로 턴 전환
+            gameState.currentTurn = (gameState.currentTurn + 1) % 2;
+            gameState.isMoving = false;
+            document.getElementById('rollBtn').disabled = false;
+
+            updatePlayerPanels();
+            renderTokens();
+        }
+
+        /* =====================================================================
+           6. UI 업데이트 & 미션 슬롯 편집기
+        ===================================================================== */
+        function updatePlayerPanels() {
+            gameState.players.forEach((p, idx) => {
+                const isTurn = (idx === gameState.currentTurn);
+                const card = document.getElementById(`p${idx + 1}Card`);
+                const badge = document.getElementById(`p${idx + 1}TurnBadge`);
+                const borderColor = idx === 0 ? 'border-rose-500' : 'border-sky-500';
+
+                if (isTurn) {
+                    card.classList.remove('border-transparent', 'opacity-85');
+                    card.classList.add(borderColor, 'opacity-100', 'scale-[1.02]');
+                    badge.classList.remove('hidden');
+                } else {
+                    card.classList.remove(borderColor, 'opacity-100', 'scale-[1.02]');
+                    card.classList.add('border-transparent', 'opacity-85');
+                    badge.classList.add('hidden');
+                }
+
+                document.getElementById(`p${idx + 1}PosText`).textContent = p.pos === 0 ? 'START' : `#${p.pos}`;
+                document.getElementById(`p${idx + 1}LapText`).textContent = p.laps;
+                document.getElementById(`p${idx + 1}ScoreText`).textContent = p.score;
+            });
+
+            // 중앙 턴 배너 업데이트
+            const activeP = gameState.players[gameState.currentTurn];
+            const banner = document.getElementById('turnBanner');
+            const dot = document.getElementById('turnIndicatorDot');
+            const text = document.getElementById('turnBannerText');
+
+            if (gameState.currentTurn === 0) {
+                banner.className = 'inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-xs sm:text-sm font-bold shadow-sm transition-colors';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse';
+            } else {
+                banner.className = 'inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 text-xs sm:text-sm font-bold shadow-sm transition-colors';
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse';
+            }
+            text.textContent = `${activeP.name}의 차례입니다!`;
+        }
+
+        function updatePlayerName(idx, newName) {
+            const trimmed = newName.trim();
+            if (trimmed) {
+                gameState.players[idx].name = trimmed;
+                updatePlayerPanels();
+            }
+        }
+
+        function setLog(msg) {
+            document.getElementById('gameLogText').textContent = msg;
+        }
+
+        // 미션 편집 모달 열기
+        function openEditorModal() {
+            const list = document.getElementById('editorList');
+            list.innerHTML = '';
+
+            tilesData.forEach((tile, idx) => {
+                const row = document.createElement('div');
+                row.className = 'bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-2.5 items-start sm:items-center';
+                
+                const optionsHtml = Object.entries(CATEGORIES).map(([key, val]) => 
+                    `<option value="${key}" ${tile.type === key ? 'selected' : ''}>${val.label}</option>`
+                ).join('');
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="w-8 h-8 rounded-lg bg-slate-800 text-white font-game text-sm flex items-center justify-center">
+                            ${idx === 0 ? 'GO' : idx}
+                        </span>
+                        <select id="edit-type-${idx}" class="text-xs font-bold bg-slate-100 border border-slate-200 rounded-lg px-2 py-2 focus:outline-none focus:border-indigo-500">
+                            ${optionsHtml}
+                        </select>
+                    </div>
+                    <input id="edit-title-${idx}" type="text" value="${tile.title}" placeholder="칸 제목"
+                        class="w-full sm:w-32 text-sm font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-500">
+                    <input id="edit-desc-${idx}" type="text" value="${tile.desc}" placeholder="여기에 미션 내용을 입력하세요"
+                        class="w-full flex-1 text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-500">
+                `;
+                list.appendChild(row);
+            });
+
+            const modal = document.getElementById('editorModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeEditorModal() {
+            const modal = document.getElementById('editorModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveEditorChanges() {
+            tilesData.forEach((tile, idx) => {
+                tile.type = document.getElementById(`edit-type-${idx}`).value;
+                tile.title = document.getElementById(`edit-title-${idx}`).value.trim() || `칸 #${idx}`;
+                tile.desc = document.getElementById(`edit-desc-${idx}`).value.trim() || '미션 내용을 입력해주세요.';
+            });
+            renderBoard();
+            closeEditorModal();
+            setLog('✅ 보드판 미션 슬롯이 업데이트되었습니다!');
+        }
+
+        function resetGame() {
+            if (gameState.isMoving) return;
+            gameState.currentTurn = 0;
+            gameState.players.forEach(p => {
+                p.pos = 0;
+                p.laps = 0;
+                p.score = 0;
+            });
+            updatePlayerPanels();
+            renderTokens();
+            setLog('🔄 게임이 초기화되었습니다. 플레이어 1부터 시작합니다!');
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        // 초기 실행
+        window.onload = () => {
+            renderBoard();
+            updatePlayerPanels();
+        };
+    </script>
+</body>
+</html>
